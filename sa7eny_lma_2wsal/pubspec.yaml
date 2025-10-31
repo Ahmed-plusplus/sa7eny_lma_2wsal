@@ -38,6 +38,9 @@ dependencies:
   google_maps_flutter: ^2.9.0
   geolocator: ^13.0.1
   http: ^1.2.2
+  bloc: ^8.1.4
+  flutter_bloc: ^8.1.5
+#  live_tracking_map: ^0.0.4
 
 dev_dependencies:
   flutter_test:

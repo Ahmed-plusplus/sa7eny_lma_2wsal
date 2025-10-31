@@ -14,19 +14,24 @@ class MapLayout extends StatefulWidget {
 }
 
 class MapLayoutState extends State<MapLayout> {
-
   final Completer<GoogleMapController> _controller =
       Completer<GoogleMapController>();
-  Position? _currentPosition, _destinationPosition;
-  LatLng _currentLocation = LatLng(0.0, 0.0), _destinationLocation = LatLng(0.0, 0.0);
+  GoogleMapController? _mapController;
+  LatLng _currentLocation = LatLng(0.0, 0.0),
+      _destinationLocation = LatLng(0.0, 0.0);
+  StreamSubscription<Position>? _subscription;
 
   // List to store polyline coordinates
-  List<LatLng> _polylineCoordinates = [];
+  final List<LatLng> _polylineCoordinates = [];
 
   // Set of polylines
-  Set<Polyline> _polylines = {};
+  final Set<Polyline> _polylines = {};
+  final Set<Marker> _markers = {};
 
-  Future<Position> _determinePosition() async {
+  double _zoom = 3;
+
+  // Future<Position> _determinePosition() async {
+  void _checkPermission() async {
     bool serviceEnabled;
     LocationPermission permission;
 
@@ -36,7 +41,8 @@ class MapLayoutState extends State<MapLayout> {
       // Location services are not enabled don't continue
       // accessing the position and request users of the
       // App to enable the location services.
-      return Future.error('Location services are disabled.');
+      return;
+      // return Future.error('Location services are disabled.');
     }
 
     permission = await Geolocator.checkPermission();
@@ -48,26 +54,69 @@ class MapLayoutState extends State<MapLayout> {
         // Android's shouldShowRequestPermissionRationale
         // returned true. According to Android guidelines
         // your App should show an explanatory UI now.
-        return Future.error('Location permissions are denied');
+        return;
+        // return Future.error('Location permissions are denied');
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
       // Permissions are denied forever, handle appropriately.
-      return Future.error(
-          'Location permissions are permanently denied, we cannot request permissions.');
+      return;
+      // return Future.error(
+      //     'Location permissions are permanently denied, we cannot request permissions.');
     }
 
     // When we reach here, permissions are granted and we can
     // continue accessing the position of the device.
-    return await Geolocator.getCurrentPosition();
+    // return await Geolocator.getCurrentPosition();
+    _subscription = Geolocator.getPositionStream(
+      locationSettings: AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        intervalDuration: Duration(seconds: 10), // تحديث كل ثانية
+        // foregroundNotificationConfig: ForegroundNotificationConfig(
+        //   notificationTitle: '📡 Location Tracking Active',
+        //   notificationText: 'موقعك بيتحدث في الخلفية',
+        //   enableWakeLock: true,
+        // ),
+      ),
+    ).listen((pos) async {
+      debugPrint("📍 ${pos.latitude}, ${pos.longitude}");
+      _currentLocation = LatLng(pos.latitude, pos.longitude);
+      _zoom = await _mapController?.getZoomLevel() ?? 14;
+      _zoom = _zoom == 3 ? 14 : _zoom;
+      setState(() {
+        int length = _markers.length;
+        _markers.clear();
+        _markers.add(Marker(
+          markerId: MarkerId('start'),
+          position: _currentLocation,
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+        ));
+        _mapController?.animateCamera(CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: _currentLocation,
+            zoom: _zoom,
+          ),
+        ));
+        if (length == 2) {
+          _markers.add(Marker(
+            markerId: MarkerId('end'),
+            position: _destinationLocation,
+          ));
+          _createPolyline();
+        }
+      });
+    });
   }
 
-  void _createPolyline() {
-    // Add start and end points to the coordinates list
-    _polylineCoordinates.add(_currentLocation);
-    _polylineCoordinates.add(_destinationLocation);
-
+  void _createPolyline() async {
+    _polylineCoordinates.clear();
+    if (_destinationLocation.latitude != 0.0 ||
+        _destinationLocation.longitude != 0.0) {
+      // Add start and end points to the coordinates list
+      _polylineCoordinates.addAll(
+          await getRouteCoordinates(_currentLocation, _destinationLocation));
+    }
     // Add the polyline to the set
     setState(() {
       _polylines.add(Polyline(
@@ -80,17 +129,22 @@ class MapLayoutState extends State<MapLayout> {
   }
 
   Future<List<LatLng>> getRouteCoordinates(LatLng start, LatLng end) async {
-    final String apiKey = 'AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU';
+    // final String apiKey = 'AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU';
+    // final String apiKey = 'AIzaSyCuTilAfnGfkZtIx0T3qfeOmWZ_N2LpoY';
+    // final String apiKey = 'AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k';
+    // final String apiKey = 'AIzaSyBAdArlTNzvuhPmgueDabNmmdvujzGx9d0';
+    final String apiKey = 'AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc';
     final String url =
-        'https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&key=$apiKey';
-
+        "https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&departure_time=now&traffic_model=best_guess&key=$apiKey";
+    // 'https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&key=$apiKey';
+    print(url);
     final response = await http.get(Uri.parse(url));
     final data = json.decode(response.body);
+    // debugPrint(data.toString());
 
     if (data['status'] == 'OK') {
-      List<dynamic> points =
-      data['routes'][0]['overview_polyline']['points'];
-      return decodePolyline(points.toString());
+      String points = data['routes'][0]['overview_polyline']['points'];
+      return decodePolyline(points);
     } else {
       throw Exception('Failed to load directions');
     }
@@ -108,7 +162,7 @@ class MapLayoutState extends State<MapLayout> {
         result |= (b & 0x1f) << shift;
         shift += 5;
       } while (b >= 0x20);
-      int dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      int dlat = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
       lat += dlat;
 
       shift = 0;
@@ -118,7 +172,7 @@ class MapLayoutState extends State<MapLayout> {
         result |= (b & 0x1f) << shift;
         shift += 5;
       } while (b >= 0x20);
-      int dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      int dlng = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
       lng += dlng;
 
       polylineCoordinates.add(LatLng(lat / 1E5, lng / 1E5));
@@ -131,35 +185,66 @@ class MapLayoutState extends State<MapLayout> {
   void initState() {
     // TODO: implement initState
     super.initState();
-    _determinePosition().then((position){
-      setState(() {
-        _currentPosition = position;
-        _destinationPosition = position;
-        _currentLocation = LatLng(_currentPosition?.latitude??0.0, _currentPosition?.longitude??0.0);
-        _destinationLocation = _currentLocation;
-      });
-    }).catchError((e)=> print('error: ${e.toString()}'));
+    _checkPermission();
+  }
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    _subscription?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: GoogleMap(
-        mapType: MapType.hybrid,
-        initialCameraPosition: CameraPosition(
-          target: _currentLocation,
-          zoom: 6,
-        ),
-        onMapCreated: (GoogleMapController controller) {
-          _controller.complete(controller);
-        },
-        polylines: _polylines,
-        markers: {
-          Marker(markerId: MarkerId('start'), position: _currentLocation),
-          Marker(markerId: MarkerId('end'), position: _destinationLocation),
-        },
+    return GoogleMap(
+      mapType: MapType.normal,
+      initialCameraPosition: CameraPosition(
+        target: _currentLocation,
+        zoom: 3,
       ),
+      onMapCreated: (GoogleMapController controller) {
+        _mapController = controller;
+        controller.animateCamera(_currentLocation.longitude == 0.0 &&
+                _currentLocation.latitude == 0.0
+            ? CameraUpdate.zoomTo(_zoom)
+            : CameraUpdate.newCameraPosition(
+                CameraPosition(
+                  target: _currentLocation,
+                  zoom: _zoom,
+                ),
+              ));
+        _controller.complete(controller);
+      },
+      polylines: _polylines,
+      markers: _markers,
+      onLongPress: (latlng) {
+        _destinationLocation = latlng;
+        if (_markers.length == 2) {
+          _markers.clear();
+          _markers.add(Marker(
+            markerId: MarkerId('start'),
+            position: _currentLocation,
+            icon:
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          ));
+        }
+        _markers.add(Marker(
+          markerId: MarkerId('end'),
+          position: _destinationLocation,
+        ));
+        _createPolyline();
+      },
+      onTap: (latlng) {
+        _destinationLocation = LatLng(0.0, 0.0);
+        _markers.clear();
+        _markers.add(Marker(
+          markerId: MarkerId('start'),
+          position: _currentLocation,
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+        ));
+        _createPolyline();
+      },
     );
   }
-
 }
