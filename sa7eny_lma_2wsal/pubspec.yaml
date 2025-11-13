@@ -40,7 +40,9 @@ dependencies:
   http: ^1.2.2
   bloc: ^8.1.4
   flutter_bloc: ^8.1.5
+  toast: ^0.3.0
 #  live_tracking_map: ^0.0.4
+#  ads: ^3.0.1
 
 dev_dependencies:
   flutter_test:

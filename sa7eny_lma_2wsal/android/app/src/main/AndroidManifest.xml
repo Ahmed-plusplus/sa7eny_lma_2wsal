@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+
     <application
         android:label="sa7eny_lma_2wsal"
         android:name="${applicationName}"
@@ -34,7 +36,8 @@
             android:name="flutterEmbedding"
             android:value="2" />
         <meta-data android:name="com.google.android.geo.API_KEY"
-                android:value="AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU"/>
+                android:value="AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc"/>
+<!--                android:value="AIzaSyBAdArlTNzvuhPmgueDabNmmdvujzGx9d0"/>-->
 <!--            android:value="AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k"/>-->
     </application>
     <!-- Required to query activities that can process text, see:
