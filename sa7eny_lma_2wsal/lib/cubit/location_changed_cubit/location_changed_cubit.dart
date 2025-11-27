@@ -24,4 +24,8 @@ class LocationChangedCubit extends Cubit<LocationChangedStates>{
     emit(PolylineChangedStates());
   }
 
+  void currentLocationChanged(){
+    emit(CurrentLocationChangedStates());
+  }
+
 }

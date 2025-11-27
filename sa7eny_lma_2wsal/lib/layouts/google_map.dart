@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,8 @@ import 'dart:convert';
 
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_states.dart';
+import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
+import 'package:sa7eny_lma_2wsal/shared/extensions/list_of_latlng_extention.dart';
 import 'package:toast/toast.dart';
 
 class MapLayout extends StatefulWidget {
@@ -26,16 +29,20 @@ class MapLayoutState extends State<MapLayout> {
   final Completer<GoogleMapController> _controller =
       Completer<GoogleMapController>();
   GoogleMapController? _mapController;
-  LatLng _currentLocation = LatLng(0.0, 0.0),
-      _destinationLocation = LatLng(0.0, 0.0);
+  LatLng _startLocation = LatLng(0.0, 0.0),
+      _endLocation = LatLng(0.0, 0.0),
+      _currentLocation = LatLng(0.0, 0.0);
   StreamSubscription<Position>? _subscription;
   late LocationChangedCubit _cubit;
 
   // List to store polyline coordinates
   final List<LatLng> _polylineCoordinates = [];
 
+  final List<LatLng> _outOfRoute = [];
+
   final Set<Marker> _markers = {};
 
+  bool _updateRoute = true;
   double _zoom = 3;
 
   // Future<Position> _determinePosition() async {
@@ -79,9 +86,9 @@ class MapLayoutState extends State<MapLayout> {
     // return await Geolocator.getCurrentPosition();
     _subscription = Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
-        // accuracy: LocationAccuracy.high,
-        intervalDuration: Duration(minutes: 1),
-        // distanceFilter: 10,
+        accuracy: LocationAccuracy.high,
+        // intervalDuration: Duration(minutes: 5),
+        distanceFilter: 25,
         // foregroundNotificationConfig: ForegroundNotificationConfig(
         //   notificationTitle: '📡 Location Tracking Active',
         //   notificationText: 'موقعك بيتحدث في الخلفية',
@@ -90,65 +97,60 @@ class MapLayoutState extends State<MapLayout> {
       ),
     ).listen((pos) async {
       debugPrint("📍 ${pos.latitude}, ${pos.longitude}");
-      debugPrint("diff: ${(pos.latitude - _currentLocation.latitude) *
-          (pos.latitude - _currentLocation.latitude) +
-          (pos.longitude - _currentLocation.longitude) *
-              (pos.longitude - _currentLocation.longitude)}");
-      debugPrint("diff: ${10000 * 1.0 / 111195.0 * 1.0 / 111195.0}");
-
-      if ((pos.latitude - _currentLocation.latitude) *
-                  (pos.latitude - _currentLocation.latitude) +
-              (pos.longitude - _currentLocation.longitude) *
-                  (pos.longitude - _currentLocation.longitude) <
-          10000 * 1.0 / 111195.0 * 1.0 / 111195.0) {
-        return;
-      }
       _currentLocation = LatLng(pos.latitude, pos.longitude);
-      _zoom = await _mapController?.getZoomLevel() ?? 14;
-      _zoom = _zoom == 3 ? 14 : _zoom;
-      int length = _markers.length;
-      _markers.clear();
-      _markers.add(Marker(
-        markerId: MarkerId('start'),
-        position: _currentLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-      ));
+      _zoom = await _mapController?.getZoomLevel() ?? 15;
+      _zoom = _zoom == 3 ? 15 : _zoom;
       _mapController?.animateCamera(CameraUpdate.newCameraPosition(
         CameraPosition(
           target: _currentLocation,
           zoom: _zoom,
         ),
       ));
-      if (length == 2) {
-        _markers.add(Marker(
-          markerId: MarkerId('end'),
-          position: _destinationLocation,
-        ));
+      if(_updateRoute){
+        _updateRoute = false;
+        _createPolyline(false);
+      } else {
+        double dist = findNearestDistanceWithRoute();
+        if(dist >= 25){
+          _outOfRoute.add(_currentLocation);
+          _createPolyline(true);
+        }
       }
-      _createPolyline();
     });
   }
 
-  void _createPolyline() async {
-    _polylineCoordinates.clear();
-    if (_destinationLocation.latitude != 0.0 ||
-        _destinationLocation.longitude != 0.0) {
-      // Add start and end points to the coordinates list
-      _polylineCoordinates.addAll(
-          await getRouteCoordinates(_currentLocation, _destinationLocation));
+  void _createPolyline(bool drawPolygon) async {
+    if(drawPolygon) {
+      _polylineCoordinates.clear();
+      if (_endLocation.latitude != 0.0 ||
+          _endLocation.longitude != 0.0) {
+        // Add start and end points to the coordinates list
+        _polylineCoordinates.addAll(
+            await getRouteCoordinates(_startLocation, _endLocation, _currentLocation));
+        // Add the polyline to the set
+      } else {
+        _updateRoute = true;
+      }
+      _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
+    } else if (_endLocation.latitude != 0.0 ||
+        _endLocation.longitude != 0.0) {
+      getRouteCoordinates(_startLocation, _endLocation, _currentLocation);
+    } else {
+      _updateRoute = true;
     }
-    // Add the polyline to the set
-    _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
   }
 
-  Future<List<LatLng>> getRouteCoordinates(LatLng start, LatLng end) async {
+  Future<List<LatLng>> getRouteCoordinates(LatLng start, LatLng end, LatLng current) async {
     // final String apiKey = 'AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU';
     // final String apiKey = 'AIzaSyCuTilAfnGfkZtIx0T3qfeOmWZ_N2LpoY';
     // final String apiKey = 'AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k';
     // final String apiKey = 'AIzaSyBAdArlTNzvuhPmgueDabNmmdvujzGx9d0';
     final String apiKey = 'AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc';
     final String url =
-        "https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&departure_time=now&traffic_model=best_guess&key=$apiKey";
+        "https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}"
+        "&departure_time=now&traffic_model=best_guess"
+        "${_outOfRoute.isEmpty ? "" :"&waypoints=${_outOfRoute.via}"}"
+        "&key=$apiKey";
     // 'https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&key=$apiKey';
     print(url);
     final response = await http.get(Uri.parse(url));
@@ -158,14 +160,16 @@ class MapLayoutState extends State<MapLayout> {
     if (data['status'] == 'OK') {
       String points = data['routes'][0]['overview_polyline']['points'];
       if(widget.cubit.started){
-        int duration = data['routes'][0]['legs']['duration']['value'];
-        String durationText = data['routes'][0]['legs']['duration']['text'];
+        int duration = data['routes'][0]['legs'][0]['duration']['value'];
+        String durationText = data['routes'][0]['legs'][0]['duration']['text'];
         if(duration <= 300){
           showToast(context, '$durationText remaining');
         }
       }
+      Future.delayed(Duration(minutes: 5), () => _updateRoute = true);
       return decodePolyline(points);
     } else {
+      _updateRoute = true;
       throw Exception('Failed to load directions');
     }
   }
@@ -203,7 +207,61 @@ class MapLayoutState extends State<MapLayout> {
 
   void showToast(BuildContext context, String text){
     ToastContext().init(context);
-    Toast.show(text, duration: 2, backgroundColor: Colors.white38, textStyle: const TextStyle(color: Colors.black));
+    Toast.show(text, duration: 5, backgroundColor: Colors.white38, textStyle: const TextStyle(color: Colors.black));
+  }
+
+  double findNearestDistanceWithRoute() {
+    double minDist = double.infinity;
+
+    for (int i = 0; i < _polylineCoordinates.length; i++) {
+      double d = _distance(_currentLocation, _polylineCoordinates[i]);
+      if (d < minDist) {
+        minDist = d;
+      }
+    }
+    return minDist;
+  }
+
+  double remainingDistance(LatLng userLoc) {
+    if (_polylineCoordinates.isEmpty) return 0;
+    int index = nearestPointIndex(userLoc);
+
+    double dist = _distance(userLoc, _polylineCoordinates[index]);
+    for (int i = index; i < _polylineCoordinates.length - 1; i++) {
+      dist += _distance(_polylineCoordinates[i], _polylineCoordinates[i + 1]);
+    }
+    return dist;
+  }
+
+  /// حساب المسافة بين نقطتين
+  double _distance(LatLng a, LatLng b) {
+    const R = 6371000; // متر
+    final lat1 = _degToRad(a.latitude);
+    final lat2 = _degToRad(b.latitude);
+    final dLat = _degToRad(b.latitude - a.latitude);
+    final dLng = _degToRad(b.longitude - a.longitude);
+
+    final h = sin(dLat / 2) * sin(dLat / 2) +
+        cos(lat1) * cos(lat2) * sin(dLng / 2) * sin(dLng / 2);
+
+    return 2 * R * atan2(sqrt(h), sqrt(1 - h));
+  }
+
+  double _degToRad(double deg) => deg * pi / 180;
+
+  /// إيجاد أقرب نقطة في المسار
+  int nearestPointIndex(LatLng userLoc) {
+    double minDist = double.infinity;
+    int index = 0;
+
+    for (int i = 0; i < _polylineCoordinates.length; i++) {
+      double d = _distance(userLoc, _polylineCoordinates[i]);
+      if (d < minDist) {
+        minDist = d;
+        index = i;
+      }
+    }
+    return index;
   }
 
   @override
@@ -229,53 +287,59 @@ class MapLayoutState extends State<MapLayout> {
           return GoogleMap(
             mapType: MapType.normal,
             initialCameraPosition: CameraPosition(
-              target: _currentLocation,
+              target: _startLocation,
               zoom: 3,
             ),
             onMapCreated: (GoogleMapController controller) {
               _mapController = controller;
-              controller.animateCamera(_currentLocation.longitude == 0.0 &&
-                      _currentLocation.latitude == 0.0
+              controller.animateCamera(_startLocation.longitude == 0.0 &&
+                      _startLocation.latitude == 0.0
                   ? CameraUpdate.zoomTo(_zoom)
                   : CameraUpdate.newCameraPosition(
                       CameraPosition(
-                        target: _currentLocation,
+                        target: _startLocation,
                         zoom: _zoom,
                       ),
                     ));
               _controller.complete(controller);
+              MapCreatedCubit mapCreatedCubit = MapCreatedCubit.get(context);
+              mapCreatedCubit.mapCreated();
             },
             polylines: _cubit.polylines,
             markers: _markers,
+            mapToolbarEnabled: true,
+            myLocationEnabled: true,
+            myLocationButtonEnabled: true,
+            trafficEnabled: true,
             onLongPress: (latlng) {
-              _destinationLocation = latlng;
-              if (_markers.length == 2) {
+              _startLocation = _currentLocation;
+              _endLocation = latlng;
+              // if (_markers.length == 2) {
                 _markers.clear();
                 _markers.add(Marker(
                   markerId: MarkerId('start'),
-                  position: _currentLocation,
+                  position: _startLocation,
                   icon: BitmapDescriptor.defaultMarkerWithHue(
                       BitmapDescriptor.hueBlue),
                 ));
-              }
+              // }
               _markers.add(Marker(
                 markerId: MarkerId('end'),
-                position: _destinationLocation,
+                position: _endLocation,
               ));
-              _createPolyline();
+              _updateRoute = true;
+              _createPolyline(true);
             },
             onTap: (latlng) {
-              _destinationLocation = LatLng(0.0, 0.0);
+              _startLocation = LatLng(0.0, 0.0);
+              _endLocation = LatLng(0.0, 0.0);
+              _outOfRoute.clear();
               _markers.clear();
-              _markers.add(Marker(
-                markerId: MarkerId('start'),
-                position: _currentLocation,
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                    BitmapDescriptor.hueBlue),
-              ));
-              _createPolyline();
+              _updateRoute = true;
+              _createPolyline(true);
             },
           );
         });
   }
+
 }
