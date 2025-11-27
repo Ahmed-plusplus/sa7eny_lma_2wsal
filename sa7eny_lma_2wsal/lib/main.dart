@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sa7eny_lma_2wsal/cubit/alarm_ready_cubit/alarm_ready_cubit.dart';
+import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
 import 'package:sa7eny_lma_2wsal/modules/home_screen.dart';
@@ -23,6 +24,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (context) => LocationChangedCubit()),
         BlocProvider(create: (context) => AlarmReadyCubit()),
         BlocProvider(create: (context) => MapCreatedCubit()),
+        BlocProvider(create: (context) => DistanceDurationCubit()),
       ],
       child: MaterialApp(
         title: 'Sa7eny lma 2wsal',

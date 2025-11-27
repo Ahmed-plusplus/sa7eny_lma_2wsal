@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:sa7eny_lma_2wsal/cubit/alarm_ready_cubit/alarm_ready_cubit.dart';
+import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration_cubit.dart';
 import 'dart:convert';
 
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
@@ -100,18 +101,16 @@ class MapLayoutState extends State<MapLayout> {
       _currentLocation = LatLng(pos.latitude, pos.longitude);
       _zoom = await _mapController?.getZoomLevel() ?? 15;
       _zoom = _zoom == 3 ? 15 : _zoom;
-      _mapController?.animateCamera(CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: _currentLocation,
-          zoom: _zoom,
-        ),
-      ));
+      _mapController?.animateCamera(_animationPosition());
       if(_updateRoute){
         _updateRoute = false;
         _createPolyline(false);
       } else {
-        double dist = findNearestDistanceWithRoute();
-        if(dist >= 25){
+        double distToRoute = findNearestDistanceWithRoute();
+        double distToDest = remainingDistance();
+        Duration durationToDest = remainingTime(distance: distToDest, speed: pos.speed);
+        _updateDistanceDuration(distToRoute.toInt(), durationToDest, false);
+        if(distToRoute >= 25){
           _outOfRoute.add(_currentLocation);
           _createPolyline(true);
         }
@@ -161,8 +160,11 @@ class MapLayoutState extends State<MapLayout> {
       String points = data['routes'][0]['overview_polyline']['points'];
       if(widget.cubit.started){
         int duration = data['routes'][0]['legs'][0]['duration']['value'];
+        int distance = data['routes'][0]['legs'][0]['distance']['value'];
         String durationText = data['routes'][0]['legs'][0]['duration']['text'];
+        _updateDistanceDuration(distance, Duration(seconds: duration), true);
         if(duration <= 300){
+          // TODO:: push notification with sound
           showToast(context, '$durationText remaining');
         }
       }
@@ -222,11 +224,17 @@ class MapLayoutState extends State<MapLayout> {
     return minDist;
   }
 
-  double remainingDistance(LatLng userLoc) {
-    if (_polylineCoordinates.isEmpty) return 0;
-    int index = nearestPointIndex(userLoc);
+  Duration remainingTime({required double distance, required double speed}) {
+    if (speed < 0.5) speed = 0.5; // لو واقف
+    double seconds = distance / speed;
+    return Duration(seconds: seconds.round());
+  }
 
-    double dist = _distance(userLoc, _polylineCoordinates[index]);
+  double remainingDistance() {
+    if (_polylineCoordinates.isEmpty) return 0;
+    int index = nearestPointIndex(_currentLocation);
+
+    double dist = _distance(_currentLocation, _polylineCoordinates[index]);
     for (int i = index; i < _polylineCoordinates.length - 1; i++) {
       dist += _distance(_polylineCoordinates[i], _polylineCoordinates[i + 1]);
     }
@@ -292,15 +300,11 @@ class MapLayoutState extends State<MapLayout> {
             ),
             onMapCreated: (GoogleMapController controller) {
               _mapController = controller;
-              controller.animateCamera(_startLocation.longitude == 0.0 &&
-                      _startLocation.latitude == 0.0
+              controller.animateCamera(_currentLocation.longitude == 0.0 &&
+                      _currentLocation.latitude == 0.0
                   ? CameraUpdate.zoomTo(_zoom)
-                  : CameraUpdate.newCameraPosition(
-                      CameraPosition(
-                        target: _startLocation,
-                        zoom: _zoom,
-                      ),
-                    ));
+                  : _animationPosition()
+              );
               _controller.complete(controller);
               MapCreatedCubit mapCreatedCubit = MapCreatedCubit.get(context);
               mapCreatedCubit.mapCreated();
@@ -340,6 +344,20 @@ class MapLayoutState extends State<MapLayout> {
             },
           );
         });
+  }
+
+  _animationPosition() => CameraUpdate.newCameraPosition(
+    CameraPosition(
+      target: _currentLocation,
+      zoom: _zoom,
+    ),
+  );
+
+  void _updateDistanceDuration(int distance, Duration duration, bool forceChange) {
+    if(mounted) {
+      DistanceDurationCubit distanceDurationCubit = DistanceDurationCubit.get(context);
+      distanceDurationCubit.setDistanceDuration(meters: distance, time: duration, forceChange: forceChange);
+    }
   }
 
 }
