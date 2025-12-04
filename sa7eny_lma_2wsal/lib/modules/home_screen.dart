@@ -7,6 +7,7 @@ import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_states.dart';
+import 'package:sa7eny_lma_2wsal/layouts/custom_icon.dart';
 import 'package:sa7eny_lma_2wsal/layouts/google_map.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/color_extension.dart';
 import 'package:sa7eny_lma_2wsal/shared/statics/custom_toast.dart';
@@ -54,10 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _cubit.changeStartState();
       },
       backgroundColor: Colors.white,
-      child: Icon(
-        _cubit.started ? Icons.alarm_off : Icons.alarm_add,
-        color: Colors.orange,
-      ),
+      child: CustomIcon(icon: _cubit.started ? Icons.alarm_off : Icons.alarm_add,),
     );
 
   final AppBar _appBar = AppBar(

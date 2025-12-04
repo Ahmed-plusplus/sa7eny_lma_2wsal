@@ -3,8 +3,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+// import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_places_autocomplete_text_field/google_places_autocomplete_text_field.dart';
 import 'package:http/http.dart' as http;
 import 'package:sa7eny_lma_2wsal/cubit/alarm_ready_cubit/alarm_ready_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration_cubit.dart';
@@ -13,6 +15,7 @@ import 'dart:convert';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_states.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
+import 'package:sa7eny_lma_2wsal/layouts/custom_icon.dart';
 import 'package:sa7eny_lma_2wsal/models/route_step.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/list_of_latlng_extention.dart';
 import 'package:sa7eny_lma_2wsal/shared/pair.dart';
@@ -52,6 +55,8 @@ class MapLayoutState extends State<MapLayout> {
   // bool _updateRoute = true;
   double _zoom = 3;
   int lastIndexInRouteStep = 0;
+
+  TextEditingController textController = TextEditingController();
 
   // Future<Position> _determinePosition() async {
   void _checkPermission() async {
@@ -110,11 +115,14 @@ class MapLayoutState extends State<MapLayout> {
       _zoom = _zoom == 3 ? 15 : _zoom;
       _mapController?.animateCamera(_animationPosition());
       double distToRoute = findNearestDistanceWithRoute();
-      Pair<double, double> distDurtToDest = remainingDistanceDuration(speed: pos.speed);
+      Pair<double, double> distDurtToDest =
+          remainingDistanceDuration(speed: pos.speed);
       // Duration durationToDest = remainingTime(distance: distToDest, speed: pos.speed);
-      Duration durationToDest = Duration(seconds: distDurtToDest.second.round());
-      _updateDistanceDuration(distDurtToDest.first.toInt(), durationToDest, false);
-      if(distToRoute >= 25){
+      Duration durationToDest =
+          Duration(seconds: distDurtToDest.second.round());
+      _updateDistanceDuration(
+          distDurtToDest.first.toInt(), durationToDest, false);
+      if (distToRoute >= 25) {
         _outOfRoute.add(_currentLocation);
         _createPolyline();
       }
@@ -123,17 +131,17 @@ class MapLayoutState extends State<MapLayout> {
 
   void _createPolyline() async {
     _polylineCoordinates.clear();
-    if (_endLocation.latitude != 0.0 ||
-        _endLocation.longitude != 0.0) {
+    if (_endLocation.latitude != 0.0 || _endLocation.longitude != 0.0) {
       // Add start and end points to the coordinates list
-      _polylineCoordinates.addAll(
-          await getRouteCoordinates(_startLocation, _endLocation, _currentLocation));
+      _polylineCoordinates.addAll(await getRouteCoordinates(
+          _startLocation, _endLocation, _currentLocation));
       // Add the polyline to the set
     }
     _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
   }
 
-  Future<List<LatLng>> getRouteCoordinates(LatLng start, LatLng end, LatLng current) async {
+  Future<List<LatLng>> getRouteCoordinates(
+      LatLng start, LatLng end, LatLng current) async {
     // final String apiKey = 'AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU';
     // final String apiKey = 'AIzaSyCuTilAfnGfkZtIx0T3qfeOmWZ_N2LpoY';
     // final String apiKey = 'AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k';
@@ -142,7 +150,7 @@ class MapLayoutState extends State<MapLayout> {
     final String url =
         "https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}"
         "&departure_time=now&traffic_model=best_guess"
-        "${_outOfRoute.isEmpty ? "" :"&waypoints=${_outOfRoute.via}"}"
+        "${_outOfRoute.isEmpty ? "" : "&waypoints=${_outOfRoute.via}"}"
         "&key=$apiKey";
     // 'https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}&key=$apiKey';
     print(url);
@@ -154,15 +162,18 @@ class MapLayoutState extends State<MapLayout> {
       String points = data['routes'][0]['overview_polyline']['points'];
       List list = data['routes'][0]['legs'][0]['steps'];
       steps.clear();
-      steps.addAll(List.generate(list.length, (i) => RouteStep.fromMap(list[i])));
+      steps.addAll(
+          List.generate(list.length, (i) => RouteStep.fromMap(list[i])));
 
-      int duration = data['routes'][0]['legs'][0]['duration_in_traffic']['value'];
+      int duration =
+          data['routes'][0]['legs'][0]['duration_in_traffic']['value'];
       int distance = data['routes'][0]['legs'][0]['distance']['value'];
-      String durationText = data['routes'][0]['legs'][0]['duration_in_traffic']['text'];
+      String durationText =
+          data['routes'][0]['legs'][0]['duration_in_traffic']['text'];
       _updateDistanceDuration(distance, Duration(seconds: duration), true);
-      if(widget.cubit.started && duration <= 300){
+      if (widget.cubit.started && duration <= 300) {
         // TODO:: push notification with sound
-        if(mounted){
+        if (mounted) {
           CustomToast.show(context: context, text: '$durationText remaining');
         }
       }
@@ -215,12 +226,16 @@ class MapLayoutState extends State<MapLayout> {
   Pair<double, double> remainingDistanceDuration({required double speed}) {
     if (steps.isEmpty) return Pair(first: 0, second: 0);
     if (speed < 0.5) speed = 0.5;
-    Pair<int, int> index = nearestPointOnlineIndex(_currentLocation, lastIndexInRouteStep);
+    Pair<int, int> index =
+        nearestPointOnlineIndex(_currentLocation, lastIndexInRouteStep);
 
     lastIndexInRouteStep = index.first;
 
-    double dist = _distance(_currentLocation, steps[index.first].polyline.coordinate[index.second]);
-    for(int i = index.second + 1; i < steps[index.first].polyline.coordinate.length; i++){
+    double dist = _distance(
+        _currentLocation, steps[index.first].polyline.coordinate[index.second]);
+    for (int i = index.second + 1;
+        i < steps[index.first].polyline.coordinate.length;
+        i++) {
       var coord = steps[index.first].polyline.coordinate;
       dist += _distance(coord[i - 1], coord[i]);
     }
@@ -269,7 +284,7 @@ class MapLayoutState extends State<MapLayout> {
     int index = lastIdx;
     int idx = lastIdx;
 
-    for(int x = lastIdx; x < steps.length; x++) {
+    for (int x = lastIdx; x < steps.length; x++) {
       var list = steps[x].polyline.coordinate;
       for (int i = 0; i < list.length; i++) {
         double d = _distance(userLoc, list[i]);
@@ -306,74 +321,159 @@ class MapLayoutState extends State<MapLayout> {
         listener: (context, state) {},
         builder: (context, state) {
           _cubit = LocationChangedCubit.get(context);
-          return GoogleMap(
-            mapType: MapType.normal,
-            initialCameraPosition: CameraPosition(
-              target: _startLocation,
-              zoom: 3,
-            ),
-            onMapCreated: (GoogleMapController controller) {
-              _mapController = controller;
-              controller.animateCamera(_currentLocation.longitude == 0.0 &&
-                      _currentLocation.latitude == 0.0
-                  ? CameraUpdate.zoomTo(_zoom)
-                  : _animationPosition()
-              );
-              _controller.complete(controller);
-              MapCreatedCubit mapCreatedCubit = MapCreatedCubit.get(context);
-              mapCreatedCubit.mapCreated();
-            },
-            polylines: _cubit.polylines,
-            markers: _markers,
-            mapToolbarEnabled: true,
-            myLocationEnabled: true,
-            myLocationButtonEnabled: true,
-            trafficEnabled: true,
-            onLongPress: (latlng) {
-              _startLocation = _currentLocation;
-              _endLocation = latlng;
-              // if (_markers.length == 2) {
-                _markers.clear();
-                _markers.add(Marker(
-                  markerId: MarkerId('start'),
-                  position: _startLocation,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(
-                      BitmapDescriptor.hueBlue),
-                ));
-              // }
-              _markers.add(Marker(
-                markerId: MarkerId('end'),
-                position: _endLocation,
-              ));
-              _createPolyline();
-            },
-            onTap: (latlng) {
-              _startLocation = LatLng(0.0, 0.0);
-              _endLocation = LatLng(0.0, 0.0);
-              lastIndexInRouteStep = 0;
-              _outOfRoute.clear();
-              _markers.clear();
-              _createPolyline();
-              if(widget.cubit.started){
-                widget.cubit.changeStartState();
-              }
-            },
+          return Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              _googleMap(),
+              _searchField(),
+            ],
           );
         });
   }
 
   _animationPosition() => CameraUpdate.newCameraPosition(
-    CameraPosition(
-      target: _currentLocation,
-      zoom: _zoom,
-    ),
-  );
+        CameraPosition(
+          target: _currentLocation,
+          zoom: _zoom,
+        ),
+      );
 
-  void _updateDistanceDuration(int distance, Duration duration, bool forceChange) {
-    if(mounted) {
-      DistanceDurationCubit distanceDurationCubit = DistanceDurationCubit.get(context);
-      distanceDurationCubit.setDistanceDuration(meters: distance, time: duration, forceChange: forceChange);
+  void _updateDistanceDuration(
+      int distance, Duration duration, bool forceChange) {
+    if (mounted) {
+      DistanceDurationCubit distanceDurationCubit =
+          DistanceDurationCubit.get(context);
+      distanceDurationCubit.setDistanceDuration(
+          meters: distance, time: duration, forceChange: forceChange);
     }
   }
 
+  Widget _googleMap() => GoogleMap(
+        mapType: MapType.normal,
+        initialCameraPosition: CameraPosition(
+          target: _startLocation,
+          zoom: 3,
+        ),
+        onMapCreated: (GoogleMapController controller) {
+          _mapController = controller;
+          controller.animateCamera(_currentLocation.longitude == 0.0 &&
+                  _currentLocation.latitude == 0.0
+              ? CameraUpdate.zoomTo(_zoom)
+              : _animationPosition());
+          _controller.complete(controller);
+          MapCreatedCubit mapCreatedCubit = MapCreatedCubit.get(context);
+          mapCreatedCubit.mapCreated();
+        },
+        polylines: _cubit.polylines,
+        markers: _markers,
+        mapToolbarEnabled: true,
+        myLocationEnabled: true,
+        myLocationButtonEnabled: true,
+        trafficEnabled: true,
+        onLongPress: (latlng) => detectDestination(latlng),
+        onTap: (latlng) {
+          _startLocation = LatLng(0.0, 0.0);
+          _endLocation = LatLng(0.0, 0.0);
+          lastIndexInRouteStep = 0;
+          _outOfRoute.clear();
+          _markers.clear();
+          _createPolyline();
+          if (widget.cubit.started) {
+            widget.cubit.changeStartState();
+          }
+        },
+      );
+
+  _searchField() => Padding(
+        padding: const EdgeInsets.only(top: 10.0, left: 10.0, right: 60.0),
+        child: GooglePlacesAutoCompleteTextFormField(
+          textEditingController: textController,
+          googleAPIKey: "AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc",
+          // proxyURL: "https://your-proxy.com/", // only needed if you build for the web
+          // debounceTime: 400, // defaults to 600 ms
+          // countries: ["de"], // optional, by default the list is empty (no restrictions)
+          fetchCoordinates: true, // if you require the coordinates from the place details
+          countries: [WidgetsBinding.instance.platformDispatcher.locale.countryCode!.toLowerCase()],
+          decoration: InputDecoration(
+            hintText: 'إبحث عن وجهتك',
+            // hintText: 'Search on your destination',
+            hintStyle: const TextStyle(color: Colors.orange),
+            // labelText: 'الوجهة',
+            // labelStyle: TextStyle(color: Colors.orange),
+            border: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: Colors.orange,
+              ),
+            ),
+            fillColor: Colors.white,
+            filled: true,
+            prefixIcon: const CustomIcon(icon: Icons.search),
+            suffixIcon: IconButton(
+              onPressed: () => textController.text = '',
+              icon: const CustomIcon(icon: Icons.cancel_outlined),
+            ),
+            focusColor: Colors.orange,
+            focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(
+                  color: Colors.orange,
+                  width: 2.0,
+                ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: Colors.orange,
+              ),
+            ),
+            hoverColor: Colors.orange,
+            helperStyle: TextStyle(color: Colors.orange),
+            counterStyle: TextStyle(color: Colors.orange),
+            labelStyle: TextStyle(color: Colors.orange),
+            floatingLabelStyle: TextStyle(color: Colors.orange),
+          ),
+          textInputAction: TextInputAction.search,
+          predictionsStyle: TextStyle(
+            color: Colors.orange,
+          ),
+          style: TextStyle(color: Colors.orange),
+          overlayContainerBuilder: (child) => Material(
+            elevation: 1.0,
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            child: child,
+            type: MaterialType.card,
+          ),
+          onTapOutside: (event) => Future.delayed(Duration(milliseconds: 200,), () => mounted ? FocusScope.of(context).unfocus(): null),
+          onPlaceDetailsWithCoordinatesReceived: (prediction) {
+            // this method will return latlng with place detail
+            print("Coordinates: (${prediction.lat},${prediction.lng})");
+            detectDestination(LatLng(double.parse(prediction.lat ?? "0.0"),
+                double.parse(prediction.lng ?? "0.0")));
+          }, // this callback is called when fetchCoordinates is true
+          onSuggestionClicked: (prediction) {
+            textController.text = prediction.description ?? '';
+            textController.selection = TextSelection.fromPosition(TextPosition(
+                offset: prediction.description == null
+                    ? 0
+                    : prediction.description!.length));
+          },
+        ),
+      );
+
+  void detectDestination(LatLng latlng) {
+    _startLocation = _currentLocation;
+    _endLocation = latlng;
+    // if (_markers.length == 2) {
+    _markers.clear();
+    _markers.add(Marker(
+      markerId: MarkerId('start'),
+      position: _startLocation,
+      icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+    ));
+    // }
+    _markers.add(Marker(
+      markerId: MarkerId('end'),
+      position: _endLocation,
+    ));
+    _createPolyline();
+  }
 }
