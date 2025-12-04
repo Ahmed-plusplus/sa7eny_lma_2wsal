@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -14,8 +13,11 @@ import 'dart:convert';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_states.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
+import 'package:sa7eny_lma_2wsal/models/route_step.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/list_of_latlng_extention.dart';
-import 'package:toast/toast.dart';
+import 'package:sa7eny_lma_2wsal/shared/pair.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/decoder.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/custom_toast.dart';
 
 class MapLayout extends StatefulWidget {
   const MapLayout({super.key, required this.cubit});
@@ -41,10 +43,15 @@ class MapLayoutState extends State<MapLayout> {
 
   final List<LatLng> _outOfRoute = [];
 
+  final List<RouteStep> steps = [];
+
   final Set<Marker> _markers = {};
 
-  bool _updateRoute = true;
+  // Timer? _timer;
+
+  // bool _updateRoute = true;
   double _zoom = 3;
+  int lastIndexInRouteStep = 0;
 
   // Future<Position> _determinePosition() async {
   void _checkPermission() async {
@@ -102,41 +109,28 @@ class MapLayoutState extends State<MapLayout> {
       _zoom = await _mapController?.getZoomLevel() ?? 15;
       _zoom = _zoom == 3 ? 15 : _zoom;
       _mapController?.animateCamera(_animationPosition());
-      if(_updateRoute){
-        _updateRoute = false;
-        _createPolyline(false);
-      } else {
-        double distToRoute = findNearestDistanceWithRoute();
-        double distToDest = remainingDistance();
-        Duration durationToDest = remainingTime(distance: distToDest, speed: pos.speed);
-        _updateDistanceDuration(distToRoute.toInt(), durationToDest, false);
-        if(distToRoute >= 25){
-          _outOfRoute.add(_currentLocation);
-          _createPolyline(true);
-        }
+      double distToRoute = findNearestDistanceWithRoute();
+      Pair<double, double> distDurtToDest = remainingDistanceDuration(speed: pos.speed);
+      // Duration durationToDest = remainingTime(distance: distToDest, speed: pos.speed);
+      Duration durationToDest = Duration(seconds: distDurtToDest.second.round());
+      _updateDistanceDuration(distDurtToDest.first.toInt(), durationToDest, false);
+      if(distToRoute >= 25){
+        _outOfRoute.add(_currentLocation);
+        _createPolyline();
       }
     });
   }
 
-  void _createPolyline(bool drawPolygon) async {
-    if(drawPolygon) {
-      _polylineCoordinates.clear();
-      if (_endLocation.latitude != 0.0 ||
-          _endLocation.longitude != 0.0) {
-        // Add start and end points to the coordinates list
-        _polylineCoordinates.addAll(
-            await getRouteCoordinates(_startLocation, _endLocation, _currentLocation));
-        // Add the polyline to the set
-      } else {
-        _updateRoute = true;
-      }
-      _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
-    } else if (_endLocation.latitude != 0.0 ||
+  void _createPolyline() async {
+    _polylineCoordinates.clear();
+    if (_endLocation.latitude != 0.0 ||
         _endLocation.longitude != 0.0) {
-      getRouteCoordinates(_startLocation, _endLocation, _currentLocation);
-    } else {
-      _updateRoute = true;
+      // Add start and end points to the coordinates list
+      _polylineCoordinates.addAll(
+          await getRouteCoordinates(_startLocation, _endLocation, _currentLocation));
+      // Add the polyline to the set
     }
+    _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
   }
 
   Future<List<LatLng>> getRouteCoordinates(LatLng start, LatLng end, LatLng current) async {
@@ -158,58 +152,35 @@ class MapLayoutState extends State<MapLayout> {
 
     if (data['status'] == 'OK') {
       String points = data['routes'][0]['overview_polyline']['points'];
-      if(widget.cubit.started){
-        int duration = data['routes'][0]['legs'][0]['duration']['value'];
-        int distance = data['routes'][0]['legs'][0]['distance']['value'];
-        String durationText = data['routes'][0]['legs'][0]['duration']['text'];
-        _updateDistanceDuration(distance, Duration(seconds: duration), true);
-        if(duration <= 300){
-          // TODO:: push notification with sound
-          showToast(context, '$durationText remaining');
+      List list = data['routes'][0]['legs'][0]['steps'];
+      steps.clear();
+      steps.addAll(List.generate(list.length, (i) => RouteStep.fromMap(list[i])));
+
+      int duration = data['routes'][0]['legs'][0]['duration_in_traffic']['value'];
+      int distance = data['routes'][0]['legs'][0]['distance']['value'];
+      String durationText = data['routes'][0]['legs'][0]['duration_in_traffic']['text'];
+      _updateDistanceDuration(distance, Duration(seconds: duration), true);
+      if(widget.cubit.started && duration <= 300){
+        // TODO:: push notification with sound
+        if(mounted){
+          CustomToast.show(context: context, text: '$durationText remaining');
         }
       }
-      Future.delayed(Duration(minutes: 5), () => _updateRoute = true);
-      return decodePolyline(points);
+      // Future.delayed(Duration(minutes: 5), () => _updateRoute = true);
+      // if(_timer != null && _timer!.isActive){
+      //   _timer!.cancel();
+      // }
+      // _timer = Timer(Duration(minutes: 5), () => _updateRoute = true);
+      return Decoder.decodePolyline(points);
+      // List<LatLng> retList = [];
+      // for(RouteStep step in steps){
+      //   retList.addAll(DecodePolyline.decode(step.polyline.points));
+      // }
+      // return retList;
     } else {
-      _updateRoute = true;
+      // _updateRoute = true;
       throw Exception('Failed to load directions');
     }
-  }
-
-  List<LatLng> decodePolyline(String encoded) {
-    List<LatLng> polylineCoordinates = [];
-    int index = 0, len = encoded.length;
-    int lat = 0, lng = 0;
-
-    while (index < len) {
-      int b, shift = 0, result = 0;
-      do {
-        b = encoded.codeUnitAt(index++) - 63;
-        result |= (b & 0x1f) << shift;
-        shift += 5;
-      } while (b >= 0x20);
-      int dlat = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
-      lat += dlat;
-
-      shift = 0;
-      result = 0;
-      do {
-        b = encoded.codeUnitAt(index++) - 63;
-        result |= (b & 0x1f) << shift;
-        shift += 5;
-      } while (b >= 0x20);
-      int dlng = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
-      lng += dlng;
-
-      polylineCoordinates.add(LatLng(lat / 1E5, lng / 1E5));
-    }
-
-    return polylineCoordinates;
-  }
-
-  void showToast(BuildContext context, String text){
-    ToastContext().init(context);
-    Toast.show(text, duration: 5, backgroundColor: Colors.white38, textStyle: const TextStyle(color: Colors.black));
   }
 
   double findNearestDistanceWithRoute() {
@@ -230,7 +201,7 @@ class MapLayoutState extends State<MapLayout> {
     return Duration(seconds: seconds.round());
   }
 
-  double remainingDistance() {
+  double remainingDistanceOffline() {
     if (_polylineCoordinates.isEmpty) return 0;
     int index = nearestPointIndex(_currentLocation);
 
@@ -239,6 +210,26 @@ class MapLayoutState extends State<MapLayout> {
       dist += _distance(_polylineCoordinates[i], _polylineCoordinates[i + 1]);
     }
     return dist;
+  }
+
+  Pair<double, double> remainingDistanceDuration({required double speed}) {
+    if (steps.isEmpty) return Pair(first: 0, second: 0);
+    if (speed < 0.5) speed = 0.5;
+    Pair<int, int> index = nearestPointOnlineIndex(_currentLocation, lastIndexInRouteStep);
+
+    lastIndexInRouteStep = index.first;
+
+    double dist = _distance(_currentLocation, steps[index.first].polyline.coordinate[index.second]);
+    for(int i = index.second + 1; i < steps[index.first].polyline.coordinate.length; i++){
+      var coord = steps[index.first].polyline.coordinate;
+      dist += _distance(coord[i - 1], coord[i]);
+    }
+    double durt = dist / speed;
+    for (int i = index.first + 1; i < steps.length; i++) {
+      dist += steps[i].distance.value;
+      durt += steps[i].duration.value;
+    }
+    return Pair(first: dist, second: durt);
   }
 
   /// حساب المسافة بين نقطتين
@@ -272,6 +263,26 @@ class MapLayoutState extends State<MapLayout> {
     return index;
   }
 
+  /// إيجاد أقرب نقطة في المسار
+  Pair<int, int> nearestPointOnlineIndex(LatLng userLoc, int lastIdx) {
+    double minDist = double.infinity;
+    int index = lastIdx;
+    int idx = lastIdx;
+
+    for(int x = lastIdx; x < steps.length; x++) {
+      var list = steps[x].polyline.coordinate;
+      for (int i = 0; i < list.length; i++) {
+        double d = _distance(userLoc, list[i]);
+        if (d < minDist) {
+          minDist = d;
+          index = x;
+          idx = i;
+        }
+      }
+    }
+    return Pair(first: index, second: idx);
+  }
+
   @override
   void initState() {
     // TODO: implement initState
@@ -283,6 +294,9 @@ class MapLayoutState extends State<MapLayout> {
   void dispose() {
     // TODO: implement dispose
     _subscription?.cancel();
+    // if(_timer != null && _timer!.isActive){
+    //   _timer!.cancel();
+    // }
     super.dispose();
   }
 
@@ -331,16 +345,18 @@ class MapLayoutState extends State<MapLayout> {
                 markerId: MarkerId('end'),
                 position: _endLocation,
               ));
-              _updateRoute = true;
-              _createPolyline(true);
+              _createPolyline();
             },
             onTap: (latlng) {
               _startLocation = LatLng(0.0, 0.0);
               _endLocation = LatLng(0.0, 0.0);
+              lastIndexInRouteStep = 0;
               _outOfRoute.clear();
               _markers.clear();
-              _updateRoute = true;
-              _createPolyline(true);
+              _createPolyline();
+              if(widget.cubit.started){
+                widget.cubit.changeStartState();
+              }
             },
           );
         });

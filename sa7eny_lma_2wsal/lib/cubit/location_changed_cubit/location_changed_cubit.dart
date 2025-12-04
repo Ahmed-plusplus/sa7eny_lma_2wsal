@@ -15,17 +15,16 @@ class LocationChangedCubit extends Cubit<LocationChangedStates>{
   void polylineChanged({
     required List<LatLng> polylineCoordinates,
 }){
-    polylines.add(Polyline(
-      polylineId: PolylineId("path"),
-      points: polylineCoordinates,
-      color: Colors.red,
-      width: 5,
-    ));
+    polylines.clear();
+    if(polylineCoordinates.isNotEmpty) {
+      polylines.add(Polyline(
+        polylineId: PolylineId("path"),
+        points: polylineCoordinates,
+        color: Colors.red,
+        width: 5,
+      ));
+    }
     emit(PolylineChangedStates());
-  }
-
-  void currentLocationChanged(){
-    emit(CurrentLocationChangedStates());
   }
 
 }
