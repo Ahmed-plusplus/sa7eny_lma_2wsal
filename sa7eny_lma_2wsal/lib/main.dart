@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:flutter/material.dart';
@@ -13,7 +12,7 @@ import 'package:sa7eny_lma_2wsal/shared/bloc_observer.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(MobileAds.instance.initialize());
+  MobileAds.instance.initialize();
   Bloc.observer = MyBlocObserver();
   await dotenv.load(fileName: ".env");
   runApp(const MyApp());

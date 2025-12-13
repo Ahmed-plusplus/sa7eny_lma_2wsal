@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sa7eny_lma_2wsal/cubit/alarm_time_cubit/alarm_time_cubit.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/color_extension.dart';
 import 'package:sa7eny_lma_2wsal/shared/statics/custom_utils.dart';
-import 'package:sa7eny_lma_2wsal/shared/transportation_type.dart';
 
 class SettingsScreen extends StatelessWidget {
   SettingsScreen({super.key});
