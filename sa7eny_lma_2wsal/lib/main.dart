@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,10 +11,11 @@ import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart'
 import 'package:sa7eny_lma_2wsal/modules/home_screen.dart';
 import 'package:sa7eny_lma_2wsal/shared/bloc_observer.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(MobileAds.instance.initialize());
   Bloc.observer = MyBlocObserver();
+  await dotenv.load(fileName: ".env");
   runApp(const MyApp());
 }
 

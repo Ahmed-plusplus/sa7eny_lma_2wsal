@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 // import 'package:flutter_google_places_sdk/flutter_google_places_sdk.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -149,7 +150,8 @@ class MapLayoutState extends State<MapLayout> {
     // final String apiKey = 'AIzaSyCuTilAfnGfkZtIx0T3qfeOmWZ_N2LpoY';
     // final String apiKey = 'AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k';
     // final String apiKey = 'AIzaSyBAdArlTNzvuhPmgueDabNmmdvujzGx9d0';
-    final String apiKey = 'AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc';
+    // final String apiKey = 'AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc';
+    final String apiKey = dotenv.get('GOOGLE_MAPS_API_KEY');
     final String url =
         "https://maps.googleapis.com/maps/api/directions/json?origin=${start.latitude},${start.longitude}&destination=${end.latitude},${end.longitude}"
         "&departure_time=now&traffic_model=best_guess"
@@ -400,7 +402,7 @@ class MapLayoutState extends State<MapLayout> {
         padding: const EdgeInsets.only(top: 10.0, left: 10.0, right: 60.0),
         child: GooglePlacesAutoCompleteTextFormField(
           config: GoogleApiConfig(
-            apiKey: "AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc",
+            apiKey: dotenv.get('GOOGLE_MAPS_API_KEY'),
             sessionToken: _sessionToken,
             fetchPlaceDetailsWithCoordinates: true, // if you require the coordinates from the place details
             countries: [WidgetsBinding.instance.platformDispatcher.locale.countryCode!.toLowerCase()],

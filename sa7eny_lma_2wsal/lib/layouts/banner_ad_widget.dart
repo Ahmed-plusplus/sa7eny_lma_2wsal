@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 class BannerAdWidget extends StatefulWidget {
@@ -12,10 +13,9 @@ class BannerAdWidget extends StatefulWidget {
   /// TODO: replace this test ad unit with your own ad unit
   final String adUnitId = Platform.isAndroid
   // Use this ad unit on Android...
-      ? 'ca-app-pub-5939292662878493/6138452726' // real
-      // ? 'ca-app-pub-3940256099942544/6300978111' // test
+      ? dotenv.get('ANDROID_BANNER_AD_UNIT_ID')
   // ... or this one on iOS.
-      : 'ca-app-pub-5939292662878493/1561925227';
+      : dotenv.get('IOS_BANNER_AD_UNIT_ID');
 
   BannerAdWidget({super.key, this.adSize = AdSize.banner});
 

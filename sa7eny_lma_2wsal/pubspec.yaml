@@ -45,6 +45,7 @@ dependencies:
   equatable: ^2.0.7
   google_places_autocomplete_text_field: ^3.0.0
   google_mobile_ads: ^6.0.0
+  flutter_dotenv: ^6.0.0
 #  flutter_google_places_sdk: ^0.4.2+1
 #  live_tracking_map: ^0.0.4
 #  ads: ^3.0.1
@@ -80,6 +81,7 @@ flutter:
   assets:
     - assets/
     - assets/images/
+    - .env
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
