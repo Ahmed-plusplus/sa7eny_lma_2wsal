@@ -10,7 +10,9 @@ import 'package:google_places_autocomplete_text_field/google_places_autocomplete
 import 'package:http/http.dart' as http;
 import 'package:sa7eny_lma_2wsal/cubit/alarm_ready_cubit/alarm_ready_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration_cubit.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/custom_utils.dart';
 import 'dart:convert';
+import 'package:uuid/uuid.dart';
 
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_states.dart';
@@ -20,7 +22,6 @@ import 'package:sa7eny_lma_2wsal/models/route_step.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/list_of_latlng_extention.dart';
 import 'package:sa7eny_lma_2wsal/shared/pair.dart';
 import 'package:sa7eny_lma_2wsal/shared/statics/decoder.dart';
-import 'package:sa7eny_lma_2wsal/shared/statics/custom_toast.dart';
 
 class MapLayout extends StatefulWidget {
   const MapLayout({super.key, required this.cubit});
@@ -57,6 +58,8 @@ class MapLayoutState extends State<MapLayout> {
   int lastIndexInRouteStep = 0;
 
   TextEditingController textController = TextEditingController();
+
+  final String _sessionToken = const Uuid().v4();
 
   // Future<Position> _determinePosition() async {
   void _checkPermission() async {
@@ -122,7 +125,7 @@ class MapLayoutState extends State<MapLayout> {
           Duration(seconds: distDurtToDest.second.round());
       _updateDistanceDuration(
           distDurtToDest.first.toInt(), durationToDest, false);
-      if (distToRoute >= 25) {
+      if (widget.cubit.started && distToRoute >= 25) {
         _outOfRoute.add(_currentLocation);
         _createPolyline();
       }
@@ -134,14 +137,14 @@ class MapLayoutState extends State<MapLayout> {
     if (_endLocation.latitude != 0.0 || _endLocation.longitude != 0.0) {
       // Add start and end points to the coordinates list
       _polylineCoordinates.addAll(await getRouteCoordinates(
-          _startLocation, _endLocation, _currentLocation));
+          _startLocation, _endLocation));
       // Add the polyline to the set
     }
     _cubit.polylineChanged(polylineCoordinates: _polylineCoordinates);
   }
 
   Future<List<LatLng>> getRouteCoordinates(
-      LatLng start, LatLng end, LatLng current) async {
+      LatLng start, LatLng end) async {
     // final String apiKey = 'AIzaSyCRl-iFUmIDicfesVoB-BVNWzuElOm26eU';
     // final String apiKey = 'AIzaSyCuTilAfnGfkZtIx0T3qfeOmWZ_N2LpoY';
     // final String apiKey = 'AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k';
@@ -174,7 +177,7 @@ class MapLayoutState extends State<MapLayout> {
       if (widget.cubit.started && duration <= 300) {
         // TODO:: push notification with sound
         if (mounted) {
-          CustomToast.show(context: context, text: '$durationText remaining');
+          CustomUtils.showToast(context: context, text: '$durationText remaining');
         }
       }
       // Future.delayed(Duration(minutes: 5), () => _updateRoute = true);
@@ -190,7 +193,16 @@ class MapLayoutState extends State<MapLayout> {
       // return retList;
     } else {
       // _updateRoute = true;
-      throw Exception('Failed to load directions');
+      _startLocation = LatLng(0.0, 0.0);
+      _endLocation = LatLng(0.0, 0.0);
+      lastIndexInRouteStep = 0;
+      _outOfRoute.clear();
+      _markers.clear();
+      if(mounted) {
+        CustomUtils.showToast(context: context, text: 'فشل فى تحديد المسار');
+      }
+      return [];
+      // throw Exception('Failed to load directions');
     }
   }
 
@@ -331,7 +343,7 @@ class MapLayoutState extends State<MapLayout> {
         });
   }
 
-  _animationPosition() => CameraUpdate.newCameraPosition(
+  CameraUpdate _animationPosition() => CameraUpdate.newCameraPosition(
         CameraPosition(
           target: _currentLocation,
           zoom: _zoom,
@@ -384,16 +396,19 @@ class MapLayoutState extends State<MapLayout> {
         },
       );
 
-  _searchField() => Padding(
+  Widget _searchField() => Padding(
         padding: const EdgeInsets.only(top: 10.0, left: 10.0, right: 60.0),
         child: GooglePlacesAutoCompleteTextFormField(
+          config: GoogleApiConfig(
+            apiKey: "AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc",
+            sessionToken: _sessionToken,
+            fetchPlaceDetailsWithCoordinates: true, // if you require the coordinates from the place details
+            countries: [WidgetsBinding.instance.platformDispatcher.locale.countryCode!.toLowerCase()],
+          ),
           textEditingController: textController,
-          googleAPIKey: "AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc",
           // proxyURL: "https://your-proxy.com/", // only needed if you build for the web
           // debounceTime: 400, // defaults to 600 ms
           // countries: ["de"], // optional, by default the list is empty (no restrictions)
-          fetchCoordinates: true, // if you require the coordinates from the place details
-          countries: [WidgetsBinding.instance.platformDispatcher.locale.countryCode!.toLowerCase()],
           decoration: InputDecoration(
             hintText: 'إبحث عن وجهتك',
             // hintText: 'Search on your destination',
@@ -430,7 +445,11 @@ class MapLayoutState extends State<MapLayout> {
             labelStyle: TextStyle(color: Colors.orange),
             floatingLabelStyle: TextStyle(color: Colors.orange),
           ),
-          textInputAction: TextInputAction.search,
+          textInputAction: TextInputAction.done,
+                          //TextInputAction.search, // if it's possible to search on input place
+          // onFieldSubmitted: (inputText){
+          //
+          // },
           predictionsStyle: TextStyle(
             color: Colors.orange,
           ),
@@ -443,7 +462,7 @@ class MapLayoutState extends State<MapLayout> {
             type: MaterialType.card,
           ),
           onTapOutside: (event) => Future.delayed(Duration(milliseconds: 200,), () => mounted ? FocusScope.of(context).unfocus(): null),
-          onPlaceDetailsWithCoordinatesReceived: (prediction) {
+          onPredictionWithCoordinatesReceived: (prediction) {
             // this method will return latlng with place detail
             print("Coordinates: (${prediction.lat},${prediction.lng})");
             detectDestination(LatLng(double.parse(prediction.lat ?? "0.0"),

@@ -7,10 +7,13 @@ import 'package:sa7eny_lma_2wsal/cubit/distance_duration_cubit/distance_duration
 import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_states.dart';
+import 'package:sa7eny_lma_2wsal/layouts/banner_ad_widget.dart';
 import 'package:sa7eny_lma_2wsal/layouts/custom_icon.dart';
 import 'package:sa7eny_lma_2wsal/layouts/google_map.dart';
+import 'package:sa7eny_lma_2wsal/layouts/interstitial_ad_screen.dart';
+import 'package:sa7eny_lma_2wsal/modules/settings_screen.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/color_extension.dart';
-import 'package:sa7eny_lma_2wsal/shared/statics/custom_toast.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/custom_utils.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,6 +24,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late AlarmReadyCubit _cubit;
+  InterstitialAdScreen interstitialAdScreen = InterstitialAdScreen();
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    interstitialAdScreen.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,25 +58,32 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
   Widget _floatingButton() => FloatingActionButton(
-      onPressed: () {
+      onPressed: () => interstitialAdScreen.start(() {
         if(!_cubit.started && LocationChangedCubit.get(context).polylines.isEmpty){
-          CustomToast.show(context: context, text: 'يجب تحديد المسار أولاً');
+          CustomUtils.showToast(context: context, text: 'يجب تحديد المسار أولاً');
           return;
         }
         _cubit.changeStartState();
-      },
+      }),
       backgroundColor: Colors.white,
       child: CustomIcon(icon: _cubit.started ? Icons.alarm_off : Icons.alarm_add,),
     );
 
-  final AppBar _appBar = AppBar(
-      title: Text(
-        'صحينى لما اوصل',
-        style:
-        TextStyle(color: Colors.orangeAccent.shade100.invertColor()),
-      ),
-      backgroundColor: Colors.orangeAccent.shade100,
-    );
+  AppBar _appBar() => AppBar(
+    title: Text(
+      'صحينى لما اوصل',
+      style:
+      TextStyle(color: Colors.orangeAccent.shade100.invertColor()),
+    ),
+    backgroundColor: Colors.orangeAccent.shade100,
+    actions: [
+      // IconButton(onPressed: () => interstitialAdScreen.start(), icon: Icon(Icons.ac_unit))
+    //   IconButton(
+    //     onPressed: () => CustomUtils.navigation(context, SettingsScreen()),
+    //     icon: Icon(Icons.settings),
+    //   ),
+    ],
+  );
 
   Widget _splashScreen(double height) => BlocConsumer<MapCreatedCubit, MapCreatedStates>(
       listener: (context, state) {},
@@ -102,10 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _homeScreen() => Scaffold(
     body: Column(
       children: [
-        const SizedBox(
-          width: double.maxFinite,
-          height: 80,
-        ),
+        BannerAdWidget(),
         Expanded(
           child: MapLayout(
             cubit: AlarmReadyCubit.get(context),
@@ -129,6 +144,6 @@ class _HomeScreenState extends State<HomeScreen> {
         }),
     floatingActionButtonLocation:
     FloatingActionButtonLocation.centerFloat,
-    appBar: _appBar,
+    appBar: _appBar(),
   );
 }

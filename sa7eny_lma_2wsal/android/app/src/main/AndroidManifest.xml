@@ -39,6 +39,9 @@
                 android:value="AIzaSyDY3EjFvbEcS98KkUoxhuzdlxR09FYfimc"/>
 <!--                android:value="AIzaSyBAdArlTNzvuhPmgueDabNmmdvujzGx9d0"/>-->
 <!--            android:value="AIzaSyBW6jhkyH-568FLRlcx6m3I7N7bsltNZ_k"/>-->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-5939292662878493~3068981031"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
