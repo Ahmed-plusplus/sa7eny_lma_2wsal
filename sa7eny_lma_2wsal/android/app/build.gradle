@@ -5,6 +5,8 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def mapsApiKey = project.properties['MAPS_API_KEY'] ?: ""
+
 android {
     namespace = "com.helloworld.saheny.sa7eny_lma_2wsal"
 //    compileSdk = flutter.compileSdkVersion
@@ -29,6 +31,9 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode.toInteger()
         versionName = flutter.versionName
+        manifestPlaceholders += [
+                MAPS_API_KEY: mapsApiKey
+        ]
     }
 
     buildTypes {
