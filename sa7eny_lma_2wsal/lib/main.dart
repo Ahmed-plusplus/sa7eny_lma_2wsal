@@ -1,3 +1,4 @@
+import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:flutter/material.dart';
@@ -9,12 +10,29 @@ import 'package:sa7eny_lma_2wsal/cubit/location_changed_cubit/location_changed_c
 import 'package:sa7eny_lma_2wsal/cubit/map_created_cubit/map_created_cubit.dart';
 import 'package:sa7eny_lma_2wsal/modules/home_screen.dart';
 import 'package:sa7eny_lma_2wsal/shared/bloc_observer.dart';
+import 'package:sa7eny_lma_2wsal/shared/services/background_service.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/local_notification.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  MobileAds.instance.initialize();
+  await MobileAds.instance.initialize();
   Bloc.observer = MyBlocObserver();
   await dotenv.load(fileName: ".env");
+  await LocalNotification.init();
+  FlutterBackgroundService().configure(
+    androidConfiguration: AndroidConfiguration(
+      onStart: onStart,
+      isForegroundMode: true,
+      autoStart: false,
+      autoStartOnBoot: false,
+      notificationChannelId: 'sa7eny_lma_2wsal_bg_channel',
+      initialNotificationTitle: 'Service Running',
+      initialNotificationContent: 'Background service active',
+    ),
+    iosConfiguration: IosConfiguration(
+      onForeground: onStart,
+    ),
+  );
   runApp(const MyApp());
 }
 

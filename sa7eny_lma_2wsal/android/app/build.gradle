@@ -5,17 +5,24 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-def mapsApiKey = project.properties['MAPS_API_KEY'] ?: ""
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localProperties.load(new FileInputStream(localPropertiesFile))
+}
+
+def mapsApiKey = localProperties.getProperty('MAPS_API_KEY', "")
 
 android {
     namespace = "com.helloworld.saheny.sa7eny_lma_2wsal"
 //    compileSdk = flutter.compileSdkVersion
-    compileSdkVersion 35
+    compileSdkVersion 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
+        coreLibraryDesugaringEnabled true
     }
 
     kotlinOptions {
@@ -43,6 +50,11 @@ android {
             signingConfig = signingConfigs.debug
         }
     }
+
+    dependencies {
+        coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    }
+
 }
 
 flutter {

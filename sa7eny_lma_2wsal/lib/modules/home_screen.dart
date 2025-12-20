@@ -14,6 +14,7 @@ import 'package:sa7eny_lma_2wsal/layouts/interstitial_ad_screen.dart';
 import 'package:sa7eny_lma_2wsal/modules/settings_screen.dart';
 import 'package:sa7eny_lma_2wsal/shared/extensions/color_extension.dart';
 import 'package:sa7eny_lma_2wsal/shared/statics/custom_utils.dart';
+import 'package:sa7eny_lma_2wsal/shared/statics/network_connection.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,7 +31,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     // TODO: implement dispose
     interstitialAdScreen.dispose();
+    NetworkConnection.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    NetworkConnection.init(context);
   }
 
   @override

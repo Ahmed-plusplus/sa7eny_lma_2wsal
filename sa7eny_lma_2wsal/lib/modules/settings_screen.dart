@@ -37,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icon(Icons.arrow_back)),
       );
 
-  _alarmTime(BuildContext context) => Row(
+  Row _alarmTime(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
